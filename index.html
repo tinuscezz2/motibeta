@@ -496,7 +496,7 @@ html[data-theme="light"] .pic-box{background:#F8FAFC;border-color:#E2E8F0}
 <select id="prioBcp" onchange="renderPrio()"><option value="">Semua BCP</option><option value="Ya">BCP Ya</option><option value="Tidak">BCP Tidak</option><option value="Belum Diisi">BCP Belum Diisi</option></select>
 </div>
 <p class="small" id="prioCount" style="margin-top:8px"></p>
-<p class="small"><b>Cara hitung:</b> P1 = No Backup R1 atau Genset Broken / Hard Broken. P2 = Backup 1–2 jam atau Genset Manual. P3 = Backup 3–4 jam, Enva Not Valid, Data BBT belum ada, atau Belum Audit. BCP Ya menaikkan P3 → P2. Sehat = Backup &gt; 4 jam + Genset Auto Valid.</p>
+<p class="small"><b>Cara hitung:</b> P1 = No Backup R1 atau Genset Broken / Hard Broken. Baterai Hilang / Batt Stolen TIDAK masuk P1 — cek di “Yang Perlu Dibenahi” di bawah. P2 = Backup 1–2 jam atau Genset Manual. P3 = Backup 3–4 jam, Enva Not Valid, Data BBT belum ada, atau Belum Audit. BCP Ya menaikkan P3 → P2. Sehat = Backup &gt; 4 jam + Genset Auto Valid.</p>
 <button type="button" class="sec" onclick="exportPrioCSV()">Export Prio CSV</button>
 </div>
 
@@ -2349,7 +2349,7 @@ function prioOf(d){
   let num = (v)=>{ let n=parseFloat(String(v||"").replace(",",".")); return isFinite(n)?n:0; };
   let modulNOK = num(gRaw("Rect1 Modul NOK")) + num(gRaw("Rect2 Modul NOK"));
   let battNOK = num(gRaw("Rect1 Battery NOK")) + num(gRaw("Rect2 Battery NOK"));
-  let battStolen = String(gRaw("Batt Stolen")||"").toLowerCase();
+  // let battStolen sengaja tidak dipakai untuk P1/P2/P3
   // Belum audit — tidak bisa dinilai, masuk P3
   if(!d.audit){
     reasons.push("Belum Audit — BBT & genset belum bisa dinilai");
@@ -2359,7 +2359,7 @@ function prioOf(d){
   }
   // Sinyal tambahan (tidak mengubah level sendiri, tapi jadi alasan)
   let extra=[];
-  if(battStolen==="ya"||battStolen==="yes"||battStolen==="1") extra.push("Baterai hilang / Batt Stolen");
+  // Batt Stolen TIDAK masuk P1 / P2 / P3 — hanya tampil di "Yang Perlu Dibenahi"
   if(modulNOK>0) extra.push("Modul NOK: "+modulNOK);
   if(battNOK>0) extra.push("Baterai NOK: "+battNOK);
   // P1 — Kritis
@@ -2371,10 +2371,7 @@ function prioOf(d){
     reasons.push("Genset "+genset);
     actions.push("Perbaiki / ganti genset, cek ATS & kerusakan");
   }
-  if(battStolen==="ya"||battStolen==="yes"||battStolen==="1"){
-    reasons.push("Baterai hilang / Batt Stolen");
-    actions.push("Cek lokasi, ganti baterai, laporkan kehilangan");
-  }
+  // Batt Stolen sengaja TIDAK membuat P1 (permintaan user)
   if(reasons.length){
     if(extra.length) reasons = reasons.concat(extra.filter(x=>!reasons.includes(x)));
     if(d.bcp==="Ya") reasons.push("BCP Ya — dampak layanan tinggi");
@@ -2478,6 +2475,8 @@ function renderPrio(){
   pushIssue("Data BBT Belum Ada", noBBT.length, "Site sudah audit tapi BBT belum ada di sheet BBT.", "Lengkapi data BBT.", noBBT.slice(0,8));
   let gensetBroken=all.filter(x=>["Broken","Hard Broken"].includes(x.p.genset));
   pushIssue("Genset Broken / Hard Broken", gensetBroken.length, "Genset rusak — tidak bisa backup saat PLN padam.", "Perbaiki / ganti genset, cek ATS & kerusakan.", gensetBroken.slice(0,8));
+  let battStolenList=all.filter(x=>{ try{ let v=String(getRaw((RAW.MOTI||{})[x.d.id]||{}, "Batt Stolen")||"").toLowerCase(); return v==="ya"||v==="yes"||v==="1"; }catch(e){ return false; } });
+  pushIssue("Baterai Hilang / Batt Stolen", battStolenList.length, "Baterai hilang — bukan P1, tapi perlu cek lokasi & ganti baterai.", "Cek lokasi, ganti baterai, laporkan kehilangan.", battStolenList.slice(0,8));
   let gensetManual=all.filter(x=>String(x.p.genset).startsWith("Manual"));
   pushIssue("Genset Manual — Tidak Auto", gensetManual.length, "Genset harus dihidupkan manual.", "Ubah ke Auto, cek ATS / Enva.", gensetManual.slice(0,8));
   let envaNotValid=all.filter(x=>x.p.genset==="Auto (Enva Not Valid)");
