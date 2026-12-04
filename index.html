@@ -479,9 +479,8 @@ html[data-theme="light"] .pic-box{background:#F8FAFC;border-color:#E2E8F0}
 
 <!-- ================= PRIO SUMMARY ================= -->
 <div class="wrap" id="viewPrio" style="display:none">
-<div class="card"><h2>🎯 PRIO SUMMARY — Yang Perlu Dibenahi</h2>
-<p class="small">Dihitung dari semua data yang terkumpul: <b>SITELIST + MOTI + BBT + GENSET</b>. Bukan input manual — berubah otomatis saat data live berubah. Klik Site ID untuk detail lengkap.</p>
-<p class="small" id="prioCount" style="margin-top:10px"></p>
+<div class="card"><h2>🎯 PRIO SUMMARY</h2>
+
 <div class="prio-filter-row">
 <input id="prioSearch" placeholder="Cari Site ID / Nama…" oninput="renderPrio()">
 
@@ -490,7 +489,7 @@ html[data-theme="light"] .pic-box{background:#F8FAFC;border-color:#E2E8F0}
 <select id="prioBcp" onchange="renderPrio()"><option value="">Semua BCP</option><option value="Ya">BCP Ya</option><option value="Tidak">BCP Tidak</option><option value="Belum Diisi">BCP Belum Diisi</option></select>
 </div>
 
-<p class="small">Hanya Rectifier 1 yang dihitung — Rectifier 2 tidak dimasukkan. Daftar di bawah diurutkan dari yang paling banyak site-nya.</p>
+
 </div>
 
 <div class="card prio-sec"><h3>🛠️ Apa Saja Yang Perlu Dibenahi — Dari Semua Data</h3><p class="prio-meta">Ringkasan masalah paling banyak muncul. Urut dari yang paling banyak site-nya. Klik Site ID untuk detail.</p><div class="issue-grid" id="prioIssues"></div></div>
