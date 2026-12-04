@@ -496,7 +496,7 @@ html[data-theme="light"] .pic-box{background:#F8FAFC;border-color:#E2E8F0}
 <select id="prioBcp" onchange="renderPrio()"><option value="">Semua BCP</option><option value="Ya">BCP Ya</option><option value="Tidak">BCP Tidak</option><option value="Belum Diisi">BCP Belum Diisi</option></select>
 </div>
 <p class="small" id="prioCount" style="margin-top:8px"></p>
-<p class="small"><b>Cara hitung:</b> P1 = No Backup R1 atau Genset Broken / Hard Broken. Baterai Hilang / Batt Stolen TIDAK masuk P1 — cek di “Yang Perlu Dibenahi” di bawah. P2 = Backup 1–2 jam atau Genset Manual. P3 = Backup 3–4 jam, Enva Not Valid, Data BBT belum ada, atau Belum Audit. BCP Ya menaikkan P3 → P2. Sehat = Backup &gt; 4 jam + Genset Auto Valid.</p>
+<p class="small"><b>Cara hitung:</b> P1 = No Backup R1 atau Genset Broken / Hard Broken. P2 = Backup R1 1–2 jam atau Genset Manual. Hanya Rectifier 1 yang dihitung — Rectifier 2 TIDAK dimasukkan. Baterai Hilang / Batt Stolen TIDAK masuk P1 — cek di “Yang Perlu Dibenahi” di bawah. P2 = Backup 1–2 jam atau Genset Manual. P3 = Backup 3–4 jam, Enva Not Valid, Data BBT belum ada, atau Belum Audit. BCP Ya menaikkan P3 → P2. Sehat = Backup &gt; 4 jam + Genset Auto Valid.</p>
 <button type="button" class="sec" onclick="exportPrioCSV()">Export Prio CSV</button>
 </div>
 
@@ -2381,7 +2381,7 @@ function prioOf(d){
   let isP2=false;
   if(d.b1==="Backup Time 1-2 Jam"){ reasons.push("Backup R1 tipis: 1–2 jam ("+d.b1jam+" jam)"); actions.push("Tambah bank / ganti baterai R1, cek modul & load"); isP2=true; }
   if(String(genset).startsWith("Manual")){ reasons.push("Genset "+genset+" — tidak auto"); actions.push("Ubah ke Auto, cek ATS / Enva, uji auto-start"); isP2=true; }
-  if(d.b2==="Tidak Ada Backup Time" && d.b1!=="Tidak Ada Backup Time"){ reasons.push("Rectifier 2 No Backup — R2 tanpa cadangan"); actions.push("Cek baterai / rectifier R2"); isP2=true; }
+  // Rectifier 2 TIDAK dimasukkan ke Prio Summary (permintaan user) — hanya R1 + Genset
   if(isP2){
     if(extra.length) reasons = reasons.concat(extra.filter(x=>!reasons.includes(x)));
     if(d.bcp==="Ya") reasons.push("BCP Ya — dampak layanan tinggi");
