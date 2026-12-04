@@ -479,32 +479,19 @@ html[data-theme="light"] .pic-box{background:#F8FAFC;border-color:#E2E8F0}
 
 <!-- ================= PRIO SUMMARY ================= -->
 <div class="wrap" id="viewPrio" style="display:none">
-<div class="card"><h2>🎯 PRIO SUMMARY — Saran Prioritas & Yang Perlu Dibenahi</h2>
+<div class="card"><h2>🎯 PRIO SUMMARY — Yang Perlu Dibenahi</h2>
 <p class="small">Dihitung dari semua data yang terkumpul: <b>SITELIST + MOTI + BBT + GENSET</b>. Bukan input manual — berubah otomatis saat data live berubah. Klik Site ID untuk detail lengkap.</p>
-<div class="prio-kpi">
-<div class="kpi"><span>Total Site</span><b id="prioTotal">-</b><span class="small">Semua site di SITELIST</span></div>
-<div class="kpi prio-P1"><span>🔴 Saran P1 — Kritis</span><b id="prioP1">-</b><span class="small">Tangani &lt; 24 jam</span></div>
-<div class="kpi prio-P2"><span>🟠 Saran P2 — Penting</span><b id="prioP2">-</b><span class="small">Tangani minggu ini</span></div>
-<div class="kpi prio-P3"><span>🟡 Saran P3 — Perbaikan</span><b id="prioP3">-</b><span class="small">Perbaikan / pencegahan</span></div>
-<div class="kpi prio-Sehat"><span>🟢 Sehat</span><b id="prioSehat">-</b><span class="small">Backup &gt; 4 jam + Genset Auto Valid</span></div>
-</div>
+<p class="small" id="prioCount" style="margin-top:10px"></p>
 <div class="prio-filter-row">
 <input id="prioSearch" placeholder="Cari Site ID / Nama…" oninput="renderPrio()">
-<select id="prioLevel" onchange="renderPrio()"><option value="">Semua Prioritas</option><option value="P1">P1 — Kritis</option><option value="P2">P2 — Penting</option><option value="P3">P3 — Perbaikan</option><option value="Sehat">Sehat</option></select>
+
 <select id="prioKab" onchange="renderPrio()"><option value="">Semua Kabupaten</option></select>
 <select id="prioCls" onchange="renderPrio()"><option value="">Semua Class</option></select>
 <select id="prioBcp" onchange="renderPrio()"><option value="">Semua BCP</option><option value="Ya">BCP Ya</option><option value="Tidak">BCP Tidak</option><option value="Belum Diisi">BCP Belum Diisi</option></select>
 </div>
-<p class="small" id="prioCount" style="margin-top:8px"></p>
-<p class="small"><b>Cara hitung:</b> P1 = No Backup R1 atau Genset Broken / Hard Broken. P2 = Backup R1 1–2 jam atau Genset Manual. Hanya Rectifier 1 yang dihitung — Rectifier 2 TIDAK dimasukkan. Baterai Hilang / Batt Stolen TIDAK masuk P1 — cek di “Yang Perlu Dibenahi” di bawah. P2 = Backup 1–2 jam atau Genset Manual. P3 = Backup 3–4 jam, Enva Not Valid, Data BBT belum ada, atau Belum Audit. BCP Ya menaikkan P3 → P2. Sehat = Backup &gt; 4 jam + Genset Auto Valid.</p>
-<button type="button" class="sec" onclick="exportPrioCSV()">Export Prio CSV</button>
+
+<p class="small">Hanya Rectifier 1 yang dihitung — Rectifier 2 tidak dimasukkan. Daftar di bawah diurutkan dari yang paling banyak site-nya.</p>
 </div>
-
-<div class="card prio-sec"><h3>🔴 Saran P1 — Kritis, tangani &lt; 24 jam</h3><p class="prio-meta" id="prioP1Meta"></p><div style="overflow:auto;max-height:360px"><table><thead><tr><th>Site ID</th><th>Site Name</th><th>Kabupaten</th><th>Class</th><th>BCP</th><th>Kenapa P1?</th><th>Saran Tindakan</th></tr></thead><tbody id="prioP1Body"></tbody></table></div></div>
-
-<div class="card prio-sec"><h3>🟠 Saran P2 — Penting, tangani minggu ini</h3><p class="prio-meta" id="prioP2Meta"></p><div style="overflow:auto;max-height:360px"><table><thead><tr><th>Site ID</th><th>Site Name</th><th>Kabupaten</th><th>Class</th><th>BCP</th><th>Kenapa P2?</th><th>Saran Tindakan</th></tr></thead><tbody id="prioP2Body"></tbody></table></div></div>
-
-<div class="card prio-sec"><h3>🟡 Saran P3 — Perbaikan / Pencegahan</h3><p class="prio-meta" id="prioP3Meta"></p><div style="overflow:auto;max-height:360px"><table><thead><tr><th>Site ID</th><th>Site Name</th><th>Kabupaten</th><th>Class</th><th>BCP</th><th>Kenapa P3?</th><th>Saran Tindakan</th></tr></thead><tbody id="prioP3Body"></tbody></table></div></div>
 
 <div class="card prio-sec"><h3>🛠️ Apa Saja Yang Perlu Dibenahi — Dari Semua Data</h3><p class="prio-meta">Ringkasan masalah paling banyak muncul. Urut dari yang paling banyak site-nya. Klik Site ID untuk detail.</p><div class="issue-grid" id="prioIssues"></div></div>
 
@@ -2340,153 +2327,7 @@ function resetSectionOrder(){
 }
 function initSectionSort(){ ensureSortHandles(); applySavedOrder(); }
 
-/* ===== PRIO SUMMARY — P1/P2/P3 dari SITELIST + MOTI + BBT + GENSET ===== */
-function prioOf(d){
-  let M = (typeof RAW!=="undefined" && RAW.MOTI) ? (RAW.MOTI[d.id]||{}) : {};
-  let S = (typeof RAW!=="undefined" && RAW.SITELIST) ? (RAW.SITELIST[d.id]||{}) : {};
-  let B = (typeof RAW!=="undefined" && RAW.BBT) ? (RAW.BBT[d.id]||{}) : {};
-  let gRaw = (n)=>{ try{ let v=getRaw(M,n); return (v==="—"?"":String(v)); }catch(e){ return ""; } };
-  let gRawS = (n)=>{ try{ let v=getRaw(S,n); return (v==="—"?"":String(v)); }catch(e){ return ""; } };
-  let gRawB = (n)=>{ try{ let v=getRaw(B,n); return (v==="—"?"":String(v)); }catch(e){ return ""; } };
-  let genset = ""; try{ genset = gensetStatusOf(d.id)||"-"; }catch(e){ genset="-"; }
-  let gensetEntry = null; try{ gensetEntry = GENSET.find(x=>x.id===d.id)||null; }catch(e){ gensetEntry=null; }
-  let kerusakan = "";
-  try{
-    if(gensetEntry){
-      if(gensetEntry.kerusakan) kerusakan = String(gensetEntry.kerusakan).trim();
-      else if(gensetEntry.kerusakanByWeek && GENSET_LATEST_WEEK!=null && gensetEntry.kerusakanByWeek[GENSET_LATEST_WEEK]) kerusakan = String(gensetEntry.kerusakanByWeek[GENSET_LATEST_WEEK]).trim();
-    }
-    if(!kerusakan){ let k2=gRaw("GENSET #1 Kerusakan/ATS"); if(k2) kerusakan=k2; }
-    if(!kerusakan){ let k3=gRaw("Kerusakan"); if(k3) kerusakan=k3; }
-  }catch(e){ kerusakan=""; }
-  let reasons=[], actions=[];
-  let num = (v)=>{ let n=parseFloat(String(v||"").replace(",",".")); return isFinite(n)?n:0; };
-  let fmtJam = (v)=>{ let n=num(v); return (Math.round(n*10)/10)+" jam"; };
-  let modulNOK = gRaw("Rect1 Modul NOK");
-  let battNOK = gRaw("Rect1 Battery NOK");
-  let battOK = gRaw("Rect1 Battery OK");
-  let loadR1 = gRaw("Rect1 Load Current") || gRawB("Rect1 Load Current");
-  let capBatt = gRaw("Total Cap Batt 1") || gRawB("Rect1 Cap");
-  let jmlBatt = gRawS("Jumlah Batt 1") || gRaw("Jumlah Batt 1") || battOK;
-  let tipeBatt = gRawS("Type Battery1") || gRaw("Type Battery 1") || "";
-  let nModulNOK = num(modulNOK), nBattNOK = num(battNOK);
-  let nBattOK = num(battOK);
-  let nJmlBatt = num(jmlBatt) || (nBattOK + nBattNOK) || 0;
-  let nLoad = num(loadR1);
-  let detailTeknis = [];
-  if(nModulNOK>0) detailTeknis.push("Modul NOK: "+modulNOK);
-  if(nBattNOK>0) detailTeknis.push("Baterai NOK: "+battNOK);
-  if(loadR1!=="") detailTeknis.push("Load R1: "+loadR1+"A");
-  if(nJmlBatt>0) detailTeknis.push("Bank: "+nJmlBatt+(tipeBatt?" ("+tipeBatt+")":""));
-  if(capBatt!=="") detailTeknis.push("Cap: "+capBatt);
-  let detailSuffix = detailTeknis.length ? " ["+detailTeknis.join(" • ")+"]" : "";
-  if(!d.audit){
-    reasons.push("Belum Audit");
-    if(d.bcp==="Ya") reasons.push("BCP Ya");
-    actions.push("Audit: isi MOTI + ukur BBT R1");
-    if(d.bcp==="Ya") actions.push("Dahulukan — BCP Ya");
-    return {level:"P3", reasons:reasons, actions:actions, genset:genset};
-  }
-  let extra=[];
-  if(nModulNOK>0) extra.push("Modul NOK: "+modulNOK);
-  if(nBattNOK>0) extra.push("Baterai NOK: "+battNOK);
-  // ===== P1 =====
-  if(d.b1==="Tidak Ada Backup Time"){
-    reasons.push("No Backup R1 (0 jam)"+detailSuffix);
-    actions.push("Cek MCB & konektor B1–B4");
-    if(nModulNOK>0) actions.push("Ganti Modul NOK: "+modulNOK);
-    if(nBattNOK>0) actions.push("Ganti Baterai NOK: "+battNOK);
-    if(nLoad>0) actions.push("Kurangi beban non-prioritas (Load "+loadR1+"A)");
-    actions.push("Siapkan genset sementara");
-    actions.push("Target backup ≥ 4 jam");
-  }
-  if(genset==="Broken"||genset==="Hard Broken"){
-    reasons.push("Genset "+genset+(kerusakan?" — "+kerusakan:"")+detailSuffix);
-    actions.push("Cek aki, BBM, oli");
-    actions.push("Cek ATS");
-    actions.push("Uji start manual 10 mnt");
-    if(d.b1==="Tidak Ada Backup Time") actions.push("Siapkan genset pinjaman");
-  }
-  if(reasons.length){
-    if(extra.length) reasons = reasons.concat(extra.filter(x=>!reasons.join(" ").includes(x)));
-    if(d.bcp==="Ya") reasons.push("BCP Ya");
-    return {level:"P1", reasons:reasons, actions:actions, genset:genset};
-  }
-  // ===== P2 =====
-  let isP2=false;
-  if(d.b1==="Backup Time 1-2 Jam"){
-    let kurang = Math.round((4 - d.b1jam)*10)/10;
-    reasons.push("Backup R1 tipis: "+fmtJam(d.b1jam)+" — kurang "+kurang+" jam dari 4 jam"+detailSuffix);
-    if(nBattNOK>0) actions.push("Ganti Baterai NOK: "+battNOK+" dulu");
-    if(nModulNOK>0) actions.push("Ganti Modul NOK: "+modulNOK);
-    if(nJmlBatt>0 && d.b1jam>0){ let need = Math.ceil(kurang/d.b1jam*nJmlBatt); actions.push("Tambah ~"+need+" bank (saat ini "+nJmlBatt+" bank)"); }
-    else { actions.push("Tambah 1 bank, ukur ulang"); }
-    actions.push("Cek SOH tiap bank");
-    isP2=true;
-  }
-  if(String(genset).startsWith("Manual")){
-    reasons.push("Genset "+genset+(kerusakan?" — "+kerusakan:""));
-    actions.push("ATS ke Auto");
-    actions.push("Cek setting Enva");
-    actions.push("Uji auto-start 10 mnt");
-    actions.push("Siapkan jaga manual saat PLN padam");
-    isP2=true;
-  }
-  if(isP2){
-    if(extra.length) reasons = reasons.concat(extra.filter(x=>!reasons.join(" ").includes(x)));
-    if(d.bcp==="Ya") reasons.push("BCP Ya");
-    return {level:"P2", reasons:reasons, actions:actions, genset:genset};
-  }
-  // ===== P3 =====
-  if(d.b1==="Backup Time 3-4 Jam"){
-    let kurang = Math.round((4 - d.b1jam)*10)/10;
-    reasons.push("Backup R1 "+fmtJam(d.b1jam)+" — kurang "+kurang+" jam dari 4 jam"+detailSuffix);
-    if(nBattNOK>0) actions.push("Ganti Baterai NOK: "+battNOK+" dulu");
-    actions.push("Tambah 1 bank / ganti bank drop");
-    actions.push("Ukur ulang");
-  }
-  if(genset==="Auto (Enva Not Valid)"){
-    reasons.push("Genset Auto, Enva Not Valid");
-    actions.push("Cek sensor / komunikasi Enva");
-    actions.push("Minta validasi ulang");
-  }
-  if(d.b1==="Belum Ada Data BBT"){
-    reasons.push("Belum Ada Data BBT R1");
-    actions.push("Isi jam, cap & jumlah bank BBT");
-  }
-  if(d.bcp==="Belum Diisi"){
-    reasons.push("BCP Belum Diisi");
-    actions.push("Isi BCP Ya / Tidak di SITELIST");
-  }
-  if(extra.length) reasons = reasons.concat(extra.filter(x=>!reasons.join(" ").includes(x)));
-  if(reasons.length){
-    if(d.bcp==="Ya" && d.b1==="Backup Time 3-4 Jam"){
-      reasons.push("BCP Ya — naik ke P2");
-      return {level:"P2", reasons:reasons, actions:actions, genset:genset};
-    }
-    return {level:"P3", reasons:reasons, actions:actions, genset:genset};
-  }
-  if(d.b1==="Backup Time diatas 4 Jam" && genset==="Auto (Enva Valid)"){
-    return {level:"Sehat", reasons:["Backup "+fmtJam(d.b1jam)+" + Genset Auto Valid"+detailSuffix], actions:["Monitoring rutin", "Uji auto-start 10 mnt"], genset:genset};
-  }
-  return {level:"P3", reasons:["Cek genset: "+genset+detailSuffix], actions:["Cek ATS & Enva"], genset:genset};
-}
-function prioFiltered(){
-  let list = (typeof enriched==="function") ? enriched() : [];
-  let q = (document.getElementById("prioSearch")?.value||"").toLowerCase().trim();
-  let lv = document.getElementById("prioLevel")?.value||"";
-  let kb = document.getElementById("prioKab")?.value||"";
-  let cl = document.getElementById("prioCls")?.value||"";
-  let bc = document.getElementById("prioBcp")?.value||"";
-  return list.map(d=>{ let p=prioOf(d); return {d:d, p:p}; }).filter(x=>{
-    if(lv && x.p.level!==lv) return false;
-    if(kb && x.d.kab!==kb) return false;
-    if(cl && x.d.cls!==cl) return false;
-    if(bc && x.d.bcp!==bc) return false;
-    if(q && !(x.d.id.toLowerCase().includes(q)||x.d.name.toLowerCase().includes(q))) return false;
-    return true;
-  });
-}
+/* ===== PRIO SUMMARY — Hanya Yang Perlu Dibenahi (P1-P3 dihapus) ===== */
 function prioBuildFilterOpts(){
   let kabEl=document.getElementById("prioKab"), clsEl=document.getElementById("prioCls");
   if(!kabEl||!clsEl) return;
@@ -2499,72 +2340,56 @@ function prioBuildFilterOpts(){
   if(kabs.includes(curK)) kabEl.value=curK;
   if(clss.includes(curC)) clsEl.value=curC;
 }
-function prioRow(x){
-  let d=x.d, p=x.p;
-  let esc=v=>String(v==null?"":v).replace(/</g,"&lt;").replace(/>/g,"&gt;");
-  let why = p.reasons.join(" • ");
-  let act = p.actions.join(" • ");
-  return "<tr><td><a href='#' onclick=\"openD('"+esc(d.id)+"');return false\"><b>"+esc(d.id)+"</b></a></td><td>"+esc(d.name)+"</td><td>"+esc(d.kab)+"</td><td>"+esc(d.cls)+"</td><td>"+esc(d.bcp)+"</td><td>"+esc(why)+"</td><td>"+esc(act)+"</td></tr>";
-}
 function renderPrio(){
   prioBuildFilterOpts();
-  let all = (typeof enriched==="function") ? enriched().map(d=>({d:d, p:prioOf(d)})) : [];
-  let cP1=all.filter(x=>x.p.level==="P1").length, cP2=all.filter(x=>x.p.level==="P2").length, cP3=all.filter(x=>x.p.level==="P3").length, cSehat=all.filter(x=>x.p.level==="Sehat").length;
-  let setTxt=(id,v)=>{ let el=document.getElementById(id); if(el) el.textContent=v; };
-  setTxt("prioTotal", all.length); setTxt("prioP1", cP1); setTxt("prioP2", cP2); setTxt("prioP3", cP3); setTxt("prioSehat", cSehat);
-  let f = prioFiltered();
-  let cntEl=document.getElementById("prioCount"); if(cntEl) cntEl.textContent = "Menampilkan "+f.length+" dari "+all.length+" site (sesuai filter di atas).";
-  let fP1=f.filter(x=>x.p.level==="P1"), fP2=f.filter(x=>x.p.level==="P2"), fP3=f.filter(x=>x.p.level==="P3");
-  let setMeta=(id,n,total)=>{ let el=document.getElementById(id); if(el) el.textContent = n+" site • "+(total?Math.round(n/total*100)+"% dari total":"-"); };
-  setMeta("prioP1Meta", fP1.length, all.length); setMeta("prioP2Meta", fP2.length, all.length); setMeta("prioP3Meta", fP3.length, all.length);
-  let setBody=(id,arr,empty)=>{ let el=document.getElementById(id); if(!el) return; el.innerHTML = arr.length?arr.map(prioRow).join(""):"<tr><td colspan='7' style='text-align:center;color:#64748B'>"+empty+"</td></tr>"; };
-  setBody("prioP1Body", fP1, "Tidak ada Saran P1 — tidak ada site kritis di filter ini.");
-  setBody("prioP2Body", fP2, "Tidak ada Saran P2 di filter ini.");
-  setBody("prioP3Body", fP3, "Tidak ada Saran P3 di filter ini.");
-  // Apa yang perlu dibenahi
+  let all = (typeof enriched==="function") ? enriched() : [];
+  let q = (document.getElementById("prioSearch")?.value||"").toLowerCase().trim();
+  let kb = document.getElementById("prioKab")?.value||"";
+  let cl = document.getElementById("prioCls")?.value||"";
+  let bc = document.getElementById("prioBcp")?.value||"";
+  let filtered = all.filter(d=>{
+    if(kb && d.kab!==kb) return false;
+    if(cl && d.cls!==cl) return false;
+    if(bc && d.bcp!==bc) return false;
+    if(q && !(d.id.toLowerCase().includes(q)||d.name.toLowerCase().includes(q))) return false;
+    return true;
+  });
+  let cntEl=document.getElementById("prioCount");
+  if(cntEl) cntEl.textContent = "Menampilkan "+filtered.length+" dari "+all.length+" site (sesuai filter di atas).";
+  let esc=v=>String(v==null?"":v).replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  let siteLinks=(arr)=> arr.slice(0,8).map(d=>"<a href='#' onclick=\"openD('"+esc(d.id)+"');return false\"><b>"+esc(d.id)+"</b></a>").join(", ") + (arr.length>8 ? " + "+(arr.length-8)+" lainnya" : "");
   let issues=[];
-  let pushIssue=(title, count, desc, action, sites)=>{ if(count>0) issues.push({title:title, count:count, desc:desc, action:action, sites:sites}); };
-  let belumAudit=all.filter(x=>!x.d.audit);
-  pushIssue("Belum Audit", belumAudit.length, "Site belum ada di MOTI — BBT & genset belum bisa dinilai.", "Audit dulu, isi MOTI + BBT.", belumAudit.slice(0,8));
-  let bcpKosong=all.filter(x=>x.d.bcp==="Belum Diisi");
-  pushIssue("BCP Belum Diisi", bcpKosong.length, "Kolom BCP di SITELIST masih kosong.", "Isi BCP Ya / Tidak di SITELIST.", bcpKosong.slice(0,8));
-  let noBackup=all.filter(x=>x.d.audit && x.d.b1==="Tidak Ada Backup Time");
-  pushIssue("No Backup R1", noBackup.length, "Rectifier 1 tidak ada backup time — site berisiko down saat PLN padam.", "Cek rectifier / baterai R1, siapkan backup sementara.", noBackup.slice(0,8));
-  let tipis=all.filter(x=>x.d.audit && x.d.b1==="Backup Time 1-2 Jam");
-  pushIssue("Backup Tipis 1–2 Jam", tipis.length, "Backup R1 hanya 1–2 jam.", "Tambah bank / ganti baterai R1.", tipis.slice(0,8));
-  let mid=all.filter(x=>x.d.audit && x.d.b1==="Backup Time 3-4 Jam");
-  pushIssue("Backup 3–4 Jam — Perlu Improvement", mid.length, "Backup cukup tapi belum > 4 jam.", "Tambah bank baterai / modul.", mid.slice(0,8));
-  let noBBT=all.filter(x=>x.d.audit && x.d.b1==="Belum Ada Data BBT");
-  pushIssue("Data BBT Belum Ada", noBBT.length, "Site sudah audit tapi BBT belum ada di sheet BBT.", "Lengkapi data BBT.", noBBT.slice(0,8));
-  let gensetBroken=all.filter(x=>["Broken","Hard Broken"].includes(x.p.genset));
-  pushIssue("Genset Broken / Hard Broken", gensetBroken.length, "Genset rusak — tidak bisa backup saat PLN padam.", "Perbaiki / ganti genset, cek ATS & kerusakan.", gensetBroken.slice(0,8));
-  let battStolenList=all.filter(x=>{ try{ let v=String(getRaw((RAW.MOTI||{})[x.d.id]||{}, "Batt Stolen")||"").toLowerCase(); return v==="ya"||v==="yes"||v==="1"; }catch(e){ return false; } });
-  pushIssue("Baterai Hilang / Batt Stolen", battStolenList.length, "Baterai hilang — bukan P1, tapi perlu cek lokasi & ganti baterai.", "Cek lokasi, ganti baterai, laporkan kehilangan.", battStolenList.slice(0,8));
-  let gensetManual=all.filter(x=>String(x.p.genset).startsWith("Manual"));
-  pushIssue("Genset Manual — Tidak Auto", gensetManual.length, "Genset harus dihidupkan manual.", "Ubah ke Auto, cek ATS / Enva.", gensetManual.slice(0,8));
-  let envaNotValid=all.filter(x=>x.p.genset==="Auto (Enva Not Valid)");
-  pushIssue("Genset Enva Not Valid", envaNotValid.length, "Genset Auto tapi Enva belum valid.", "Validasi Enva, cek monitoring.", envaNotValid.slice(0,8));
+  let pushIssue=(title,count,desc,action,sites)=>{ if(count>0) issues.push({title:title,count:count,desc:desc,action:action,sites:sites}); };
+  let belumAudit=filtered.filter(d=>!d.audit);
+  pushIssue("Belum Audit", belumAudit.length, "Site belum ada di MOTI — BBT & genset belum bisa dinilai.", "Audit dulu, isi MOTI + BBT.", belumAudit);
+  let bcpKosong=filtered.filter(d=>d.bcp==="Belum Diisi");
+  pushIssue("BCP Belum Diisi", bcpKosong.length, "Kolom BCP di SITELIST masih kosong.", "Isi BCP Ya / Tidak di SITELIST.", bcpKosong);
+  let noBackup=filtered.filter(d=>d.audit && d.b1==="Tidak Ada Backup Time");
+  pushIssue("No Backup R1", noBackup.length, "Rectifier 1 tidak ada backup time — site berisiko down saat PLN padam.", "Cek MCB & konektor B1–B4, ganti Modul / Baterai NOK, siapkan genset sementara.", noBackup);
+  let tipis=filtered.filter(d=>d.audit && d.b1==="Backup Time 1-2 Jam");
+  pushIssue("Backup Tipis 1–2 Jam", tipis.length, "Backup R1 hanya 1–2 jam, kurang dari target 4 jam.", "Ganti Baterai / Modul NOK dulu, tambah bank, cek SOH tiap bank.", tipis);
+  let mid=filtered.filter(d=>d.audit && d.b1==="Backup Time 3-4 Jam");
+  pushIssue("Backup 3–4 Jam — Perlu Improvement", mid.length, "Backup cukup tapi belum > 4 jam.", "Tambah 1 bank / ganti bank drop, ukur ulang.", mid);
+  let noBBT=filtered.filter(d=>d.audit && d.b1==="Belum Ada Data BBT");
+  pushIssue("Data BBT Belum Ada", noBBT.length, "Site sudah audit tapi BBT belum ada di sheet BBT.", "Lengkapi data BBT: jam, cap & jumlah bank.", noBBT);
+  let gensetBroken=filtered.filter(d=>{ try{ let g=gensetStatusOf(d.id); return g==="Broken"||g==="Hard Broken"; }catch(e){ return false; } });
+  pushIssue("Genset Broken / Hard Broken", gensetBroken.length, "Genset rusak — tidak bisa backup saat PLN padam.", "Cek aki, BBM, oli, ATS, uji start manual 10 mnt.", gensetBroken);
+  let gensetManual=filtered.filter(d=>{ try{ return String(gensetStatusOf(d.id)).startsWith("Manual"); }catch(e){ return false; } });
+  pushIssue("Genset Manual — Tidak Auto", gensetManual.length, "Genset harus dihidupkan manual.", "ATS ke Auto, cek setting Enva, uji auto-start 10 mnt.", gensetManual);
+  let envaNotValid=filtered.filter(d=>{ try{ return gensetStatusOf(d.id)==="Auto (Enva Not Valid)"; }catch(e){ return false; } });
+  pushIssue("Genset Enva Not Valid", envaNotValid.length, "Genset Auto tapi Enva belum valid.", "Cek sensor / komunikasi Enva, minta validasi ulang.", envaNotValid);
+  let battStolenList=filtered.filter(d=>{ try{ let v=String(getRaw((RAW.MOTI||{})[d.id]||{}, "Batt Stolen")||"").toLowerCase(); return v==="ya"||v==="yes"||v==="1"; }catch(e){ return false; } });
+  pushIssue("Baterai Hilang / Batt Stolen", battStolenList.length, "Baterai hilang — perlu cek lokasi & ganti baterai.", "Cek lokasi, ganti baterai, laporkan kehilangan.", battStolenList);
   issues.sort((a,b)=>b.count-a.count);
   let issEl=document.getElementById("prioIssues");
   if(issEl){
     if(!issues.length){ issEl.innerHTML="<p class='small' style='grid-column:1/-1;text-align:center'>Semua data sudah rapi — tidak ada yang perlu dibenahi di filter ini.</p>"; }
     else {
       issEl.innerHTML = issues.map(it=>{
-        let esc=v=>String(v==null?"":v).replace(/</g,"&lt;").replace(/>/g,"&gt;");
-        let siteLinks = it.sites.map(x=>"<a href='#' onclick=\"openD('"+esc(x.d.id)+"');return false\"><b>"+esc(x.d.id)+"</b></a>").join(", ") + (it.count>it.sites.length ? " + "+(it.count-it.sites.length)+" lainnya" : "");
-        return "<div class='issue-card'><div style='display:flex;justify-content:space-between;align-items:center'><b>"+esc(it.title)+"</b><span class='badge-prio badge-P1'>"+it.count+" site</span></div><div class='cnt'>"+it.count+"</div><p class='small' style='margin:4px 0'>"+esc(it.desc)+"</p><p class='small' style='margin:0'><b>Aksi:</b> "+esc(it.action)+"</p><p class='small' style='margin:6px 0 0'>"+siteLinks+"</p></div>";
+        return "<div class='issue-card'><div style='display:flex;justify-content:space-between;align-items:center'><b>"+esc(it.title)+"</b><span class='badge-prio badge-P1'>"+it.count+" site</span></div><div class='cnt'>"+it.count+"</div><p class='small' style='margin:4px 0'>"+esc(it.desc)+"</p><p class='small' style='margin:0'><b>Aksi:</b> "+esc(it.action)+"</p><p class='small' style='margin:6px 0 0'>"+siteLinks(it.sites)+"</p></div>";
       }).join("");
     }
   }
-}
-function exportPrioCSV(){
-  let rows=prioFiltered();
-  let esc=v=>{ let str=String(v??""); if(str.includes(";")||str.includes('"')||str.includes("\n")) return '"'+str.replace(/"/g,'""')+'"'; return str; };
-  let header=["Prioritas","Site ID","Site Name","Kabupaten","Class","BCP","Backup R1","Genset","Kenapa","Saran Tindakan"];
-  let lines=["sep=;", header.map(esc).join(";")];
-  rows.forEach(x=>{ lines.push([x.p.level, x.d.id, x.d.name, x.d.kab, x.d.cls, x.d.bcp, x.d.audit ? (x.d.b1+" ("+x.d.b1jam+" jam)") : "Belum Audit", x.p.genset, x.p.reasons.join(" • "), x.p.actions.join(" • ")].map(esc).join(";")); });
-  let csv="\uFEFF"+lines.join("\r\n");
-  let a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})); a.download="Prio-Summary-"+new Date().toISOString().slice(0,10)+".csv"; a.click();
 }
 function initViewMode(){ let saved="web"; try{ saved=localStorage.getItem("bcp-view-mode")||"web"; }catch(e){} setViewMode(saved); }
 
