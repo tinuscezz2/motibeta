@@ -255,7 +255,7 @@ html[data-view-mode="tablet"] #cardKPIWrap .kpi b{font-size:20px}
 .prio-sec h3{margin:0 0 6px;font-size:15px}
 .prio-sec .prio-meta{font-size:12px;color:#64748B;margin-bottom:8px}
 .badge-prio{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;color:#fff}
-.badge-P1{background:#991B1B}.badge-P2{background:#F97316}.badge-P3{background:#B45309}.badge-Sehat{background:#0B6E4F}.badge-Belum{background:#64748B}
+.prio-sec table td:nth-child(6),.prio-sec table td:nth-child(7){min-width:260px;line-height:1.55;vertical-align:top}.prio-sec table td:nth-child(7){font-size:12.5px} .badge-P1{background:#991B1B}.badge-P2{background:#F97316}.badge-P3{background:#B45309}.badge-Sehat{background:#0B6E4F}.badge-Belum{background:#64748B}
 .issue-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .issue-card{border:1px solid #E5E7EB;border-radius:12px;padding:12px;background:#fff}
 .issue-card b{font-size:14px}
@@ -2343,58 +2343,124 @@ function initSectionSort(){ ensureSortHandles(); applySavedOrder(); }
 /* ===== PRIO SUMMARY — P1/P2/P3 dari SITELIST + MOTI + BBT + GENSET ===== */
 function prioOf(d){
   let M = (typeof RAW!=="undefined" && RAW.MOTI) ? (RAW.MOTI[d.id]||{}) : {};
+  let S = (typeof RAW!=="undefined" && RAW.SITELIST) ? (RAW.SITELIST[d.id]||{}) : {};
+  let B = (typeof RAW!=="undefined" && RAW.BBT) ? (RAW.BBT[d.id]||{}) : {};
   let gRaw = (n)=>{ try{ let v=getRaw(M,n); return (v==="—"?"":String(v)); }catch(e){ return ""; } };
+  let gRawS = (n)=>{ try{ let v=getRaw(S,n); return (v==="—"?"":String(v)); }catch(e){ return ""; } };
+  let gRawB = (n)=>{ try{ let v=getRaw(B,n); return (v==="—"?"":String(v)); }catch(e){ return ""; } };
   let genset = ""; try{ genset = gensetStatusOf(d.id)||"-"; }catch(e){ genset="-"; }
+  let gensetEntry = null; try{ gensetEntry = GENSET.find(x=>x.id===d.id)||null; }catch(e){ gensetEntry=null; }
+  let kerusakan = "";
+  try{
+    if(gensetEntry){
+      if(gensetEntry.kerusakan) kerusakan = String(gensetEntry.kerusakan).trim();
+      else if(gensetEntry.kerusakanByWeek && GENSET_LATEST_WEEK!=null && gensetEntry.kerusakanByWeek[GENSET_LATEST_WEEK]) kerusakan = String(gensetEntry.kerusakanByWeek[GENSET_LATEST_WEEK]).trim();
+    }
+    if(!kerusakan){ let k2=gRaw("GENSET #1 Kerusakan/ATS"); if(k2) kerusakan=k2; }
+    if(!kerusakan){ let k3=gRaw("Kerusakan"); if(k3) kerusakan=k3; }
+  }catch(e){ kerusakan=""; }
   let reasons=[], actions=[];
   let num = (v)=>{ let n=parseFloat(String(v||"").replace(",",".")); return isFinite(n)?n:0; };
-  let modulNOK = num(gRaw("Rect1 Modul NOK")) + num(gRaw("Rect2 Modul NOK"));
-  let battNOK = num(gRaw("Rect1 Battery NOK")) + num(gRaw("Rect2 Battery NOK"));
-  // let battStolen sengaja tidak dipakai untuk P1/P2/P3
-  // Belum audit — tidak bisa dinilai, masuk P3
+  let fmtJam = (v)=>{ let n=num(v); return (Math.round(n*10)/10)+" jam"; };
+  // Data teknis R1 untuk saran yang spesifik
+  let modulOK = gRaw("Rect1 Modul OK"), modulNOK = gRaw("Rect1 Modul NOK");
+  let battOK = gRaw("Rect1 Battery OK"), battNOK = gRaw("Rect1 Battery NOK");
+  let loadR1 = gRaw("Rect1 Load Current") || gRawB("Rect1 Load Current");
+  let capBatt = gRaw("Total Cap Batt 1") || gRawB("Rect1 Cap");
+  let jmlBatt = gRawS("Jumlah Batt 1") || gRaw("Jumlah Batt 1") || battOK;
+  let tipeBatt = gRawS("Type Battery1") || gRaw("Type Battery 1") || "";
+  let dayaPLN = gRawS("Daya PLN") || gRaw("Daya MainPower") || "";
+  let nModulNOK = num(modulNOK), nBattNOK = num(battNOK);
+  let nBattOK = num(battOK);
+  let nJmlBatt = num(jmlBatt) || (nBattOK + nBattNOK) || 0;
+  let nLoad = num(loadR1);
+  let detailTeknis = [];
+  if(modulNOK!=="" && nModulNOK>0) detailTeknis.push("Modul NOK: "+modulNOK);
+  if(battNOK!=="" && nBattNOK>0) detailTeknis.push("Baterai NOK: "+battNOK);
+  if(loadR1!=="") detailTeknis.push("Load R1: "+loadR1+"A");
+  if(nJmlBatt>0) detailTeknis.push("Bank terpasang: "+nJmlBatt+(tipeBatt?" ("+tipeBatt+")":""));
+  if(capBatt!=="") detailTeknis.push("Cap: "+capBatt);
+  let detailSuffix = detailTeknis.length ? " ["+detailTeknis.join(" • ")+"]" : "";
+  // Belum audit
   if(!d.audit){
     reasons.push("Belum Audit — BBT & genset belum bisa dinilai");
     if(d.bcp==="Ya") reasons.push("BCP Ya — audit dulu jadi prioritas");
-    actions.push("Audit dulu: isi MOTI + BBT agar backup & genset bisa dihitung");
+    let act = "Audit dulu ke lokasi: isi MOTI (rectifier, baterai, genset) + ukur BBT R1. Prioritas: "+(d.bcp==="Ya"?"BCP Ya — dahulukan karena dampak layanan tinggi. ":"")+"Bawa clamp meter + foto bank baterai & modul, agar backup bisa langsung dihitung.";
+    actions.push(act);
     return {level:"P3", reasons:reasons, actions:actions, genset:genset};
   }
-  // Sinyal tambahan (tidak mengubah level sendiri, tapi jadi alasan)
   let extra=[];
-  // Batt Stolen TIDAK masuk P1 / P2 / P3 — hanya tampil di "Yang Perlu Dibenahi"
-  if(modulNOK>0) extra.push("Modul NOK: "+modulNOK);
-  if(battNOK>0) extra.push("Baterai NOK: "+battNOK);
-  // P1 — Kritis
+  if(nModulNOK>0) extra.push("Modul NOK: "+modulNOK);
+  if(nBattNOK>0) extra.push("Baterai NOK: "+battNOK);
+  // ===== P1 — Kritis =====
   if(d.b1==="Tidak Ada Backup Time"){
-    reasons.push("No Backup Time Rectifier 1 ("+d.b1jam+" jam)");
-    actions.push("Cek rectifier / baterai R1, siapkan backup sementara, cek PLN");
+    reasons.push("No Backup R1 (0 jam) — baterai tidak menopang beban sama sekali"+detailSuffix);
+    let a = "Backup 0 jam. 1) Cek MCB baterai & konektor bank B1–B4 di R1 (kendor / putus / korosi). 2) Ukur tegangan tiap bank — bank yang drop jauh di bawah rata-rata, lepas & ganti dulu.";
+    if(nModulNOK>0) a += " Modul NOK "+modulNOK+" — ganti modul NOK dulu, karena modul mati bikin baterai tidak ke-charge.";
+    if(nBattNOK>0) a += " Baterai NOK "+battNOK+" — ganti bank yang NOK, jangan tambah bank baru sebelum yang NOK diganti.";
+    if(nLoad>0) a += " Load R1 "+loadR1+"A — kalau load naik, matikan beban non-prioritas sementara.";
+    a += " 3) Siapkan genset / backup sementara sampai backup R1 kembali ≥ 4 jam. Target: backup ≥ 4 jam, bukan sekadar > 0 jam.";
+    actions.push(a);
   }
   if(genset==="Broken"||genset==="Hard Broken"){
-    reasons.push("Genset "+genset);
-    actions.push("Perbaiki / ganti genset, cek ATS & kerusakan");
+    reasons.push("Genset "+genset+(kerusakan?" — Kerusakan: "+kerusakan:"")+detailSuffix);
+    let a = "Genset "+genset+". "+(kerusakan?"Kerusakan tercatat: "+kerusakan+". ":"Kerusakan belum tercatat — cek langsung di lokasi. ")+"1) Cek aki starter, bahan bakar, oli & filter. 2) Cek ATS — apakah ATS gagal pindah ke genset saat PLN padam? 3) Coba start manual 10 menit, catat tegangan & suara. ";
+    a += d.b1==="Tidak Ada Backup Time" ? "Karena R1 juga No Backup, site ini rawan down total — siapkan genset pinjaman / backup sementara sampai genset normal." : "Backup R1 masih ada ("+fmtJam(d.b1jam)+"), tapi jangan tunda — kalau PLN padam lama, backup baterai akan habis.";
+    actions.push(a);
   }
-  // Batt Stolen sengaja TIDAK membuat P1 (permintaan user)
   if(reasons.length){
-    if(extra.length) reasons = reasons.concat(extra.filter(x=>!reasons.includes(x)));
+    if(extra.length) reasons = reasons.concat(extra.filter(x=>!reasons.join(" ").includes(x)));
     if(d.bcp==="Ya") reasons.push("BCP Ya — dampak layanan tinggi");
     return {level:"P1", reasons:reasons, actions:actions.length?actions:["Tangani segera — site berisiko down"], genset:genset};
   }
-  // P2 — Penting
+  // ===== P2 — Penting =====
   let isP2=false;
-  if(d.b1==="Backup Time 1-2 Jam"){ reasons.push("Backup R1 tipis: 1–2 jam ("+d.b1jam+" jam)"); actions.push("Tambah bank / ganti baterai R1, cek modul & load"); isP2=true; }
-  if(String(genset).startsWith("Manual")){ reasons.push("Genset "+genset+" — tidak auto"); actions.push("Ubah ke Auto, cek ATS / Enva, uji auto-start"); isP2=true; }
-  // Rectifier 2 TIDAK dimasukkan ke Prio Summary (permintaan user) — hanya R1 + Genset
+  if(d.b1==="Backup Time 1-2 Jam"){
+    let kurang = Math.round((4 - d.b1jam)*10)/10;
+    reasons.push("Backup R1 tipis: "+fmtJam(d.b1jam)+" — kurang "+kurang+" jam dari target 4 jam"+detailSuffix);
+    let tambah = "";
+    if(nJmlBatt>0 && d.b1jam>0){ let need = Math.ceil(kurang/d.b1jam*nJmlBatt); tambah = " Saat ini "+nJmlBatt+" bank — estimasi tambah ~"+need+" bank sejenis agar mendekati 4 jam (hitung ulang setelah pasang, karena SOH tiap bank beda)."; }
+    else { tambah = " Tambah 1 bank dulu, ukur ulang — kalau masih < 4 jam, tambah 1 lagi."; }
+    let a = "Backup "+fmtJam(d.b1jam)+", kurang "+kurang+" jam dari target 4 jam."+tambah;
+    if(nBattNOK>0) a += " Ada Baterai NOK "+battNOK+" — ganti bank yang NOK dulu, baru tambah bank baru, biar bank baru tidak ikut drop.";
+    if(nModulNOK>0) a += " Modul NOK "+modulNOK+" — ganti modul NOK, karena modul kurang bikin pengisian tidak penuh.";
+    if(nLoad>0) a += " Load R1 "+loadR1+"A — cek apakah ada beban tambahan yang bisa dipindah / dikurangi.";
+    a += " Cek SOH tiap bank — bank yang sudah drop jangan dihitung sebagai kapasitas penuh.";
+    actions.push(a); isP2=true;
+  }
+  if(String(genset).startsWith("Manual")){
+    reasons.push("Genset "+genset+" — tidak auto, harus dihidupkan manual"+(kerusakan?" — "+kerusakan:""));
+    let a = "Genset masih Manual — saat PLN padam, site hanya bertahan dari baterai ("+fmtJam(d.b1jam)+"). 1) Cek ATS di posisi Auto atau Manual. 2) Cek setting Enva / controller genset — mode harus Auto. 3) Uji auto-start: matikan PLN 10 menit, pastikan genset start sendiri & ATS pindah. "+(kerusakan?"Catatan kerusakan: "+kerusakan+". ":"")+"Sampai Auto aktif, siapkan jadwal jaga / start manual saat PLN padam.";
+    actions.push(a); isP2=true;
+  }
   if(isP2){
-    if(extra.length) reasons = reasons.concat(extra.filter(x=>!reasons.includes(x)));
+    if(extra.length) reasons = reasons.concat(extra.filter(x=>!reasons.join(" ").includes(x)));
     if(d.bcp==="Ya") reasons.push("BCP Ya — dampak layanan tinggi");
     return {level:"P2", reasons:reasons, actions:actions, genset:genset};
   }
-  // P3 — Perbaikan / Pencegahan
-  if(d.b1==="Backup Time 3-4 Jam"){ reasons.push("Backup R1 3–4 jam ("+d.b1jam+" jam) — perlu improvement"); actions.push("Tambah bank baterai / modul agar > 4 jam"); }
-  if(genset==="Auto (Enva Not Valid)"){ reasons.push("Genset Auto tapi Enva Not Valid"); actions.push("Validasi Enva, cek monitoring genset"); }
-  if(d.b1==="Belum Ada Data BBT"){ reasons.push("Belum Ada Data BBT R1"); actions.push("Lengkapi data BBT di sheet BBT"); }
-  if(d.bcp==="Belum Diisi"){ reasons.push("BCP Belum Diisi"); actions.push("Isi BCP Ya / Tidak di SITELIST"); }
-  if(extra.length) reasons = reasons.concat(extra.filter(x=>!reasons.includes(x)));
+  // ===== P3 — Perbaikan / Pencegahan =====
+  if(d.b1==="Backup Time 3-4 Jam"){
+    let kurang = Math.round((4 - d.b1jam)*10)/10;
+    reasons.push("Backup R1 "+fmtJam(d.b1jam)+" — kurang "+kurang+" jam dari target 4 jam"+detailSuffix);
+    let a = "Backup "+fmtJam(d.b1jam)+", hampir mencapai target 4 jam (kurang "+kurang+" jam). Tambah 1 bank sejenis / ganti 1 bank yang SOH-nya paling drop, lalu ukur ulang. ";
+    if(nBattNOK>0) a += " Ada Baterai NOK "+battNOK+" — ganti itu dulu, sering cukup untuk naik ke > 4 jam tanpa tambah banyak bank.";
+    a += " Tidak darurat, tapi jadwalkan di kunjungan berikutnya — jangan tunggu sampai turun ke 1–2 jam.";
+    actions.push(a);
+  }
+  if(genset==="Auto (Enva Not Valid)"){
+    reasons.push("Genset Auto tapi Enva Not Valid — monitoring belum tervalidasi");
+    actions.push("Genset sudah Auto, tapi status Enva belum valid — data genset di dashboard belum bisa dipercaya. Cek sensor / komunikasi Enva, pastikan Enva kirim data (bukan manual input), lalu minta validasi ulang. Sampai valid, cek genset manual tiap kunjungan.");
+  }
+  if(d.b1==="Belum Ada Data BBT"){
+    reasons.push("Belum Ada Data BBT R1 — backup belum bisa dihitung");
+    actions.push("Site sudah audit tapi BBT R1 belum ada di sheet BBT. Ukur & isi: jam backup R1, kapasitas bank, jumlah bank, dan SOH. Tanpa ini, Prio tidak bisa dinilai akurat.");
+  }
+  if(d.bcp==="Belum Diisi"){
+    reasons.push("BCP Belum Diisi");
+    actions.push("Isi BCP Ya / Tidak di SITELIST — BCP menentukan apakah site ini prioritas layanan. Cek ke tim / data BCP, jangan dikosongkan.");
+  }
+  if(extra.length) reasons = reasons.concat(extra.filter(x=>!reasons.join(" ").includes(x)));
   if(reasons.length){
-    // BCP Ya menaikkan P3 -> P2
     if(d.bcp==="Ya" && d.b1==="Backup Time 3-4 Jam"){
       reasons.push("BCP Ya — naik ke P2");
       return {level:"P2", reasons:reasons, actions:actions.length?actions:["Tambah bank baterai agar > 4 jam"], genset:genset};
@@ -2403,10 +2469,9 @@ function prioOf(d){
   }
   // Sehat
   if(d.b1==="Backup Time diatas 4 Jam" && genset==="Auto (Enva Valid)"){
-    return {level:"Sehat", reasons:["Backup > 4 jam + Genset Auto Valid"], actions:["Pertahankan — monitoring rutin"], genset:genset};
+    return {level:"Sehat", reasons:["Backup "+fmtJam(d.b1jam)+" + Genset Auto Valid"+detailSuffix], actions:["Pertahankan — monitoring rutin tiap kunjungan. Cek SOH bank & uji auto-start genset 10 menit, agar tidak turun diam-diam."], genset:genset};
   }
-  // Fallback: backup bagus tapi genset belum jelas
-  return {level:"P3", reasons:["Perlu cek genset: "+genset], actions:["Validasi status genset"], genset:genset};
+  return {level:"P3", reasons:["Perlu cek genset: "+genset+detailSuffix], actions:["Validasi status genset — cek ATS & Enva, pastikan genset tercatat Auto Valid atau Manual dengan jelas."], genset:genset};
 }
 function prioFiltered(){
   let list = (typeof enriched==="function") ? enriched() : [];
